@@ -1,6 +1,6 @@
 #include<stdio.h>
 
 int main() {
-    print("Day la controller !\n");
+    printf("Day la controller !\n");
     return 0;
 }
