@@ -4,6 +4,10 @@
 #include <stdarg.h>
 #include <sys/socket.h>
 #include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <stdlib.h>
+#include <time.h>
 
 #include "utils.h"
 
@@ -70,4 +74,34 @@ int send_line(int fd, const char *fmt, ...)
         sent += r;
     }
     return 0;
+}
+
+void random_hex(char *out, int len) {
+    static const char HEX[] = "0123456789abcdef";
+    unsigned char bytes[64];
+    int n = (len + 1) / 2;
+
+    int fd = open("/dev/urandom", O_RDONLY); // Chay tren win thi hinh nhu khong co cai nay
+    if (fd < 0 || read(fd, bytes, n) != n) { 
+        srand(time(NULL) ^ getpid());
+        for (int i = 0; i < n; i++)
+            bytes[i] = rand() & 0xff;
+    }
+    if (fd >= 0)
+        close(fd);
+
+    for (int i = 0; i < len; i++)
+        out[i] = HEX[i % 2 ? bytes[i / 2] & 0x0f : bytes[i / 2] >> 4];
+    out[len] = '\0';
+}
+
+void trim(char *s) {
+    int n = strlen(s);
+    while (n > 0 && isspace((unsigned char)s[n-1])) {
+        s[--n] = '\n';
+    }
+    int i = 0;
+    while (isspace((unsigned char)s[i]))
+        i++;
+    memmove(s, s + i, n - i + 1);
 }
