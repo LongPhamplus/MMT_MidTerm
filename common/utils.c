@@ -8,7 +8,7 @@
 #include <unistd.h>
 #include <stdlib.h>
 #include <time.h>
-
+#include <ctype.h>
 #include "utils.h"
 
 int recv_to_buf(int fd, linebuf_t *lb)
@@ -98,10 +98,27 @@ void random_hex(char *out, int len) {
 void trim(char *s) {
     int n = strlen(s);
     while (n > 0 && isspace((unsigned char)s[n-1])) {
-        s[--n] = '\n';
+        s[--n] = '\0';
     }
     int i = 0;
     while (isspace((unsigned char)s[i]))
         i++;
     memmove(s, s + i, n - i + 1);
+}
+
+int split_words(char *s, char *words[], int max)
+{
+    int n = 0;
+    for (char *w = strtok(s, " \t"); w && n < max; w = strtok(NULL, " \t"))
+        words[n++] = w;
+    return n;
+}
+
+const char *find_value(int n, char *words[], const char *key)
+{
+    int len = strlen(key);
+    for (int i = 0; i < n; i++)
+        if (strncmp(words[i], key, len) == 0 && words[i][len] == '=')
+            return words[i] + len + 1;
+    return NULL;
 }

@@ -1,16 +1,17 @@
 #include<stdio.h>
 #include<string.h>
 #include<signal.h>
-#include<sys\stat.h>
+#include<sys/stat.h>
 
 #include "utils.h"
+#include "controller.h"
 
 char g_data_dir[64] = "data";
 char g_app_id[9]; //doc 8 ki tu, tranh overflow nen dat gioi han arr[9]
 
 static void load_app_id() {
     char path[123];
-    snprinf(path, sizeof(path), "%s/app_id.txt", g_data_dir);
+    snprintf(path, sizeof(path), "%s/app_id.txt", g_data_dir);
 
     FILE *f = fopen(path, "r"); 
     if (f && fscanf(f, "%8s", g_app_id) == 1 && strlen(g_app_id) == 8) {
@@ -18,10 +19,10 @@ static void load_app_id() {
         return;
     }
 
-    if (f) fclose(); //mo duoc file nhung khong doc duoc gi
+    if (f) fclose(f); //mo duoc file nhung khong doc duoc gi
 
     random_hex(g_app_id, 8);
-    f = open(path, "w");
+    f = fopen(path, "w");
     if(f) {
         fprintf(f, "%s\n", g_app_id);
         fclose(f);
@@ -33,7 +34,7 @@ static void load_app_id() {
 int main(int argc, char *argv[]) {
 
     if(argc > 1) {
-        snprinf(g_data_dir, sizeof(g_data_dir), "%s", argv[1]);
+        snprintf(g_data_dir, sizeof(g_data_dir), "%s", argv[1]);
     }
     signal(SIGPIPE, SIG_IGN);
     mkdir(g_data_dir, 0775);

@@ -104,8 +104,7 @@ static int admin_command(void)
 }
 
 int main(int argc, char *argv[]) {
-
-    const char *config = "config/coop_A.conf";
+    const char *config = argc > 1 ? argv[1] : "config/coop_A.conf";
     if (load_devices(config) < 0) return 1;
 
     for (int i = 0 ; i < MAX_CLIENTS ; i++) {
