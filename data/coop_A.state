@@ -1,0 +1,8 @@
+# Trang thai do device_sim tu ghi. Xoa file nay = khoi tao lai tu config.
+device id=ENV-A962 type=ENV_SENSOR name=Cam_bien_1 password=123456 power=ON mode=AUTO interval=1
+device id=EGG-BFE7 type=EGG_COUNTER name=Dem_trung_1 password=123456 power=ON mode=AUTO capacity=300 rate=12
+device id=FED-87AE type=FEEDER name=May_an_1 password=123456 power=ON mode=AUTO W=5 stock=100 times=06:00,11:00,17:00
+device id=WAT-7D4F type=WATERER name=May_uong_1 password=123456 power=ON mode=AUTO Vw=10 tank=500 times=06:00,11:00,17:00
+device id=FAN-4DA2 type=FAN name=Quat_1 password=123456 power=ON mode=AUTO Tmax=32 Tp1=28
+device id=HEA-4A09 type=HEATER name=Den_1 password=123456 power=ON mode=AUTO Tmin=18 Tp2=22
+device id=MIS-7BFF type=MISTER name=Phun_1 password=123456 power=ON mode=AUTO Hmin=55 Hp=70 Vh=2
