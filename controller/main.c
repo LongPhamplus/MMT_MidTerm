@@ -39,6 +39,7 @@ int main(int argc, char *argv[]) {
     signal(SIGPIPE, SIG_IGN);
     mkdir(g_data_dir, 0775);
     load_app_id();
+    coop_load();
 
     for (;;) {
         printf("\n===== CHICKEN FARM CONTROLLER (App ID: %s) =====\n", g_app_id);
@@ -50,7 +51,10 @@ int main(int argc, char *argv[]) {
         int c = ask_int("Chon: ", 0, 4);
         if (c == 0)
             break;
-        printf("(chua lam)\n");
+        if (c == 1)
+            coop_menu();
+        else
+            printf("(chua lam)\n");
     }
 
     printf("Tam biet.\n");

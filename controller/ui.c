@@ -33,3 +33,11 @@ int ask_int(const char *prompt, int min, int max)
         printf("Hay nhap so tu %d den %d\n", min, max);
     }
 }
+
+void ask_word(const char *prompt, char *buf, int size)
+{
+    ask(prompt, buf, size);
+    for (int i = 0; buf[i]; i++)
+        if (buf[i] == ' ' || buf[i] == '=')
+            buf[i] = '_';
+}
