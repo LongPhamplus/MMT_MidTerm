@@ -53,6 +53,8 @@ int main(int argc, char *argv[]) {
             break;
         if (c == 1)
             coop_menu();
+        else if (c == 2)
+            scan_menu();
         else
             printf("(chua lam)\n");
     }

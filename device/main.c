@@ -112,13 +112,20 @@ int main(int argc, char *argv[]) {
     }
 
     int listener = tcp_client(g_tcp_port);
-    printf("device_sim dang chay o cong %d\n", g_tcp_port);
+    int udp = udp_open(UDP_PORT);
+    printf("device_sim dang chay: TCP %d, UDP %d\n", g_tcp_port, UDP_PORT);
 
     while (1) {
         fd_set rs;
         FD_ZERO(&rs);
         FD_SET(listener, &rs);
         FD_SET(STDIN_FILENO, &rs);
+
+        if (udp >= 0) {
+            FD_SET(udp, &rs);
+            if (udp > maxfd)
+                maxfd = udp;
+        }
 
         for(int i = 0 ; i < MAX_CLIENTS ; i++) {
             if (clients[i].fd != -1) FD_SET(clients[i].fd, &rs);
@@ -127,6 +134,8 @@ int main(int argc, char *argv[]) {
         struct timeval tv = {1, 0};
         if (select(FD_SETSIZE, &rs, NULL, NULL, &tv) < 0) break; // select chan chuong trinh cho toi khi it nhat 1 fd trong rs san sang doc. Het 1s (timeval) ma khong co thi tra ve 0. Neu < 0 thi la loi
         if (FD_ISSET(listener, &rs)) accept_client(listener);
+        if (udp >= 0 && FD_ISSET(udp, &rs))
+            handle_scan(udp);
         if (FD_ISSET(STDIN_FILENO, &rs) && admin_command()) break;
         for (int i = 0; i < MAX_CLIENTS; i++) {
             if (clients[i].fd != -1 && FD_ISSET(clients[i].fd, &rs)) {
@@ -139,6 +148,7 @@ int main(int argc, char *argv[]) {
         if (clients[i].fd != -1) close_client(&clients[i]);
     }
     close(listener);
-
+    if (udp >= 0)
+        close(udp);
     return 0;
 }

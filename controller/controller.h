@@ -37,4 +37,5 @@ int choose_coop(void);
 int choose_device(coop_t *c);
 coop_t *find_coop_of(const char *dev_id);
 
+void    scan_menu(void);
 #endif

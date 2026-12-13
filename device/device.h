@@ -58,6 +58,9 @@ int set_times(device_t *d, const char *list);                      /* "06:00,11:
 void times_to_str(device_t *d, char *buf, int size);
 void dev_log(device_t *d, const char *who, const char *fmt, ...);
 
+int  udp_open(int port);
+void handle_scan(int fd);
+
 int  handle_command(int fd, char *line);
 
 #endif
