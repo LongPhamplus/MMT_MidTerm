@@ -89,6 +89,9 @@ static void device_info(device_t *d, char *buf, int size)
 
     char t[128];
     switch (d->type) {
+    case ENV_SENSOR:
+        snprintf(buf + len, size - len, " temp=%.1f humidity=%.1f", g_temp, g_humidity);
+        break;
     case EGG_COUNTER:
         snprintf(buf + len, size - len, " eggs=%d collected=%d", (int)d->eggs, d->collected);
         break;
@@ -99,10 +102,10 @@ static void device_info(device_t *d, char *buf, int size)
         break;
     case FAN:
     case HEATER:
-        snprintf(buf + len, size - len, " running=%d run_minutes=%d", d->running, d->run_minutes);
+        snprintf(buf + len, size - len, " running=%d temp=%.1f run_minutes=%d", d->running, g_temp, d->run_minutes);
         break;
     case MISTER:
-        snprintf(buf + len, size - len, " running=%d water_used=%.1f", d->running, d->water_used);
+        snprintf(buf + len, size - len, " running=%d humidity=%.1f water_used=%.1f", d->running, g_humidity, d->water_used);
         break;
     }
 }

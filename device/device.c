@@ -210,6 +210,8 @@ void times_to_str(device_t *d, char *buf, int size)
 }
 
 void print_status(void) {
+    printf("Gio mo phong %02ld:%02ld | nhiet do %.1f C | do am %.1f %% | toc do x%d\n",
+           g_sim_minute % 1440 / 60, g_sim_minute % 60, g_temp, g_humidity, g_speed);
     printf("%-9s %-12s %-12s %-4s %-6s %s\n", "ID", "LOAI", "TEN", "NGUON", "CHEDO", "THONG SO");
     for (int i = 0; i < g_ndevices; i++) {
         device_t *d = &g_devices[i];
@@ -217,6 +219,10 @@ void print_status(void) {
                d->power ? "ON" : "OFF", d->manual ? "MANUAL" : "AUTO");
         for (int k = 0; k < 3 && PARAM_NAME[d->type][k]; k++)
             printf(" %s=%g", PARAM_NAME[d->type][k], d->param[k]);
+        if (d->type == FAN || d->type == HEATER || d->type == MISTER)
+            printf(" | %s", d->running ? "DANG CHAY" : "dung");
+        if (d->type == EGG_COUNTER)
+            printf(" | %d trung", (int)d->eggs);
         printf("\n");
     }
 }
@@ -228,7 +234,7 @@ void dev_log(device_t *d, const char *who, const char *fmt, ...)
     char now[32];
     time_t t = time(NULL);
     strftime(now, sizeof now, "%Y-%m-%d %H:%M:%S", localtime(&t));
-    fprintf(d->log, "%s | %s | ", now, who);
+    fprintf(d->log, "%s | sim %02ld:%02ld | %s | ", now, g_sim_minute % 1440 / 60, g_sim_minute % 60, who);
 
     va_list ap;
     va_start(ap, fmt);

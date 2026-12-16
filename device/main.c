@@ -7,6 +7,7 @@
 #include <sys/select.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include <time.h>
 
 #include "utils.h"
 #include "device.h"
@@ -91,15 +92,36 @@ void read_client(client_t *c) {
     }
 }
 
+static int admin_line(char *line)
+{
+   double v;
+    if (strncmp(line, "quit", 4) == 0)
+        return 1;
+    if (line[0] == '\0')
+        ;
+    else if (strncmp(line, "status", 6) == 0)
+        print_status();
+    else if (sscanf(line, "temp %lf", &v) == 1)         /* để demo: ép nhiệt độ */
+        g_temp = v;
+    else if (sscanf(line, "hum %lf", &v) == 1)
+        g_humidity = v;
+    else if (sscanf(line, "speed %lf", &v) == 1 && v >= 1)
+        g_speed = (int)v;
+    else
+        printf("Lenh: status | temp <do C> | hum <%%> | speed <phut/giay> | quit\n");
+    return 0;
+}
+
+static linebuf_t stdin_buf;
+
 static int admin_command(void)
 {
+    if (recv_to_buf(STDIN_FILENO, &stdin_buf) <= 0)
+        return 1;                       /* Ctrl+D: thoát */
     char line[128];
-    if (!fgets(line, sizeof line, stdin) || strncmp(line, "quit", 4) == 0)
-        return 1;
-    if (strncmp(line, "status", 6) == 0)
-        print_status();
-    else
-        printf("Lenh: status | quit\n");
+    while (next_line(&stdin_buf, line, sizeof line) == 1)
+        if (admin_line(line))
+            return 1;
     return 0;
 }
 
@@ -115,11 +137,19 @@ int main(int argc, char *argv[]) {
     int udp = udp_open(UDP_PORT);
     printf("device_sim dang chay: TCP %d, UDP %d\n", g_tcp_port, UDP_PORT);
 
+    time_t last_tick = time(NULL);
+
     while (1) {
         fd_set rs;
         FD_ZERO(&rs);
         FD_SET(listener, &rs);
         FD_SET(STDIN_FILENO, &rs);
+
+        /* Mỗi giây thật chạy mô phỏng một lần (kể cả khi đang bận nhận lệnh) */
+        if (time(NULL) != last_tick) {
+            last_tick = time(NULL);
+            sim_tick();
+        }
 
         if (udp >= 0) {
             FD_SET(udp, &rs);
@@ -147,6 +177,8 @@ int main(int argc, char *argv[]) {
     for (int i = 0 ; i < MAX_CLIENTS ; i++) {
         if (clients[i].fd != -1) close_client(&clients[i]);
     }
+
+    save_devices();
     close(listener);
     if (udp >= 0)
         close(udp);

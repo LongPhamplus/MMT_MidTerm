@@ -13,7 +13,7 @@
 
 int recv_to_buf(int fd, linebuf_t *lb)
 {
-    int r = recv(fd, lb->data + lb->len, MAX_LINE - lb->len, 0);
+    int r = read(fd, lb->data + lb->len, MAX_LINE - lb->len);
     if (r > 0)
         lb->len += r;
     return r;           /* 0 = bên kia đã đóng, < 0 = lỗi */
