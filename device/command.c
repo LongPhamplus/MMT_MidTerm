@@ -125,6 +125,146 @@ static struct {
     { "INFO", cmd_info },
 };
 
+/* POWER <id> <token> ON|OFF */
+static void cmd_power(int fd, device_t *d, int n, char *w[])
+{
+    if (n != 4 || (strcmp(w[3], "ON") != 0 && strcmp(w[3], "OFF") != 0)) {
+        send_line(fd, "400 BAD_REQUEST usage: POWER <id> <token> ON|OFF");
+        return;
+    }
+    d->power = strcmp(w[3], "ON") == 0;
+    if (!d->power)
+        d->running = 0;             /* tắt nguồn thì dừng hẳn */
+    save_devices();
+    dev_log(d, "app", "nguon %s", w[3]);
+    send_line(fd, "200 OK power=%s", w[3]);
+}
+
+/* SET <id> <token> k1=v1 [k2=v2 ...]
+ * Thử trên bản sao, hợp lệ hết mới áp dụng: một key sai thì không key nào bị đổi. */
+static void cmd_set(int fd, device_t *d, int n, char *w[])
+{
+    if (n < 4) {
+        send_line(fd, "400 BAD_REQUEST usage: SET <id> <token> key=value ...");
+        return;
+    }
+    device_t copy = *d;
+    char done[MAX_LINE - 16] = "";
+    for (int i = 3; i < n; i++) {
+        char *eq = strchr(w[i], '=');
+        if (!eq) {
+            send_line(fd, "400 BAD_REQUEST '%s' khong co dang key=value", w[i]);
+            return;
+        }
+        *eq = '\0';
+        int r;
+        if (strcmp(w[i], "times") == 0 && (d->type == FEEDER || d->type == WATERER))
+            r = set_times(&copy, eq + 1);
+        else
+            r = set_param(&copy, w[i], eq + 1);
+        if (r == -1) {
+            send_line(fd, "405 NOT_SUPPORTED %s", w[i]);
+            return;
+        }
+        if (r == -2) {
+            send_line(fd, "422 INVALID_PARAM %s gia tri '%s' khong hop le", w[i], eq + 1);
+            return;
+        }
+        int len = strlen(done);
+        snprintf(done + len, sizeof done - len, " %s=%s", w[i], eq + 1);
+    }
+    if (check_params(&copy) != 0) {
+        send_line(fd, "422 INVALID_PARAM vi pham rang buoc (Tp1<Tmax, Tmin<Tp2, Hmin<Hp)");
+        return;
+    }
+    *d = copy;
+    save_devices();
+    dev_log(d, "app", "SET%s", done);
+    send_line(fd, "200 OK%s", done);
+}
+
+/* MODE <id> <token> AUTO|MANUAL */
+static void cmd_mode(int fd, device_t *d, int n, char *w[])
+{
+    if (n != 4 || (strcmp(w[3], "AUTO") != 0 && strcmp(w[3], "MANUAL") != 0)) {
+        send_line(fd, "400 BAD_REQUEST usage: MODE <id> <token> AUTO|MANUAL");
+        return;
+    }
+    if (d->type == ENV_SENSOR || d->type == EGG_COUNTER) {
+        send_line(fd, "405 NOT_SUPPORTED mode");
+        return;
+    }
+    d->manual = strcmp(w[3], "MANUAL") == 0;
+    save_devices();
+    dev_log(d, "app", "che do %s", w[3]);
+    send_line(fd, "200 OK mode=%s", w[3]);
+}
+
+/* ACT <id> <token> <hành động> [số lượng]
+ *   FEEDER: FEED_NOW [kg]   WATERER: WATER_NOW [lit]
+ *   FAN, HEATER, MISTER: RUN | STOP (tự chuyển sang MANUAL)
+ *   EGG_COUNTER: COLLECT */
+static void cmd_act(int fd, device_t *d, int n, char *w[])
+{
+    if (n < 4) {
+        send_line(fd, "400 BAD_REQUEST usage: ACT <id> <token> <hanh_dong>");
+        return;
+    }
+    const char *a = w[3];
+    if (!d->power) {
+        send_line(fd, "409 POWER_OFF");
+        return;
+    }
+
+    if ((d->type == FEEDER && strcmp(a, "FEED_NOW") == 0) ||
+        (d->type == WATERER && strcmp(a, "WATER_NOW") == 0)) {
+        double amount = d->param[0];
+        if (n >= 5 && (sscanf(w[4], "%lf", &amount) != 1 || amount <= 0)) {
+            send_line(fd, "422 INVALID_PARAM amount");
+            return;
+        }
+        double got = dispense(d, amount, "app");
+        save_devices();
+        send_line(fd, "200 OK given=%.1f left=%.1f", got, d->param[1]);
+    } else if ((d->type == FAN || d->type == HEATER || d->type == MISTER) &&
+               (strcmp(a, "RUN") == 0 || strcmp(a, "STOP") == 0)) {
+        d->manual = 1;              /* nếu để AUTO, phút sau ngưỡng sẽ đảo lại */
+        d->running = strcmp(a, "RUN") == 0;
+        save_devices();
+        dev_log(d, "app", "%s (MANUAL)", a);
+        send_line(fd, "200 OK running=%d mode=MANUAL", d->running);
+    } else if (d->type == EGG_COUNTER && strcmp(a, "COLLECT") == 0) {
+        int got = (int)d->eggs;
+        d->collected += got;
+        d->eggs -= got;
+        dev_log(d, "app", "thu %d trung", got);
+        send_line(fd, "200 OK collected=%d total=%d", got, d->collected);
+    } else {
+        send_line(fd, "405 NOT_SUPPORTED %s", a);
+    }
+}
+
+/* SCHED <id> <token> LIST | ADD HH:MM | DEL HH:MM   (FEEDER, WATERER) */
+static void cmd_sched(int fd, device_t *d, int n, char *w[])
+{
+    if (d->type != FEEDER && d->type != WATERER) {
+        send_line(fd, "405 NOT_SUPPORTED SCHED");
+        return;
+    }
+    char list[128];
+    times_to_str(d, list, sizeof list);
+
+    if (n == 4 && strcmp(w[3], "LIST") == 0) {
+        send_line(fd, "200 OK times=%s", list);
+        return;
+    }
+    if (n != 5 || (strcmp(w[3], "ADD") != 0 && strcmp(w[3], "DEL") != 0)) {
+        send_line(fd, "400 BAD_REQUEST usage: SCHED <id> <token> LIST|ADD HH:MM|DEL HH:MM");
+        return;
+    }
+    // luoi qua lam sau
+}
+
 int handle_command(int fd, char *line) {
     char *w[MAX_WORDS];
     int n = split_words(line, w, MAX_WORDS);
