@@ -49,16 +49,17 @@ int main(int argc, char *argv[]) {
         printf("4. Tong quan chuong\n");
         printf("0. Thoat\n");
         int c = ask_int("Chon: ", 0, 4);
+
         if (c == 0)
             break;
-        if (c == 1)
-            coop_menu();
-        else if (c == 2)
-            scan_menu();
-        else
-            printf("(chua lam)\n");
+        switch (c) {
+            case 1: coop_menu(); break;
+            case 2: scan_menu(); break;
+            case 3: control_menu(); break;
+            case 4: overview_menu(); break;
+        }
     }
-
+    close_all_sessions();
     printf("Tam biet.\n");
 
     return 0;

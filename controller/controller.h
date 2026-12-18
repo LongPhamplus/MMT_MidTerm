@@ -38,4 +38,14 @@ int choose_device(coop_t *c);
 coop_t *find_coop_of(const char *dev_id);
 
 void    scan_menu(void);
+
+int  dev_login(coop_dev_t *dev); /* hỏi mật khẩu, CONNECT; 0 = ok */
+int  dev_cmd(coop_dev_t *dev, char *resp, int size, const char *cmd, const char *args);
+int  dev_read_line(coop_dev_t *dev, char *out, int size);
+void dev_logout(coop_dev_t *dev);
+int  is_connected(const char *id);
+void close_all_sessions(void);
+
+void control_menu(void);
+void overview_menu(void);
 #endif
