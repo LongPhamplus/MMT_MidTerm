@@ -118,20 +118,6 @@ static void cmd_info(int fd, device_t *d, int n, char *w[])
     send_line(fd, "200 OK %s", info);
 }
 
-static struct {
-    const char *name;
-    cmd_fn      fn;
-} COMMANDS[] = {
-    { "INFO", cmd_info },
-    { "POWER", cmd_power },
-    { "SET", cmd_set },
-    { "MODE", cmd_mode },
-    { "ACT", cmd_act },
-    { "SCHED", cmd_sched },
-    { "CHPASS", cmd_chpass },
-    { "LOG", cmd_log },
-};
-
 /* POWER <id> <token> ON|OFF */
 static void cmd_power(int fd, device_t *d, int n, char *w[])
 {
@@ -363,6 +349,20 @@ static void cmd_log(int fd, device_t *d, int n, char *w[])
         send_line(fd, "%s", lines[i % want]);
     send_line(fd, ".");
 }
+
+static struct {
+    const char *name;
+    cmd_fn      fn;
+} COMMANDS[] = {
+    { "INFO", cmd_info },
+    { "POWER", cmd_power },
+    { "SET", cmd_set },
+    { "MODE", cmd_mode },
+    { "ACT", cmd_act },
+    { "SCHED", cmd_sched },
+    { "CHPASS", cmd_chpass },
+    { "LOG", cmd_log },
+};
 
 int handle_command(int fd, char *line) {
     char *w[MAX_WORDS];

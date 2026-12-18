@@ -150,7 +150,8 @@ int main(int argc, char *argv[]) {
             last_tick = time(NULL);
             sim_tick();
         }
-
+        
+        int maxfd = listener;
         if (udp >= 0) {
             FD_SET(udp, &rs);
             if (udp > maxfd)
