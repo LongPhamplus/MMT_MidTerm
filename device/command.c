@@ -123,6 +123,13 @@ static struct {
     cmd_fn      fn;
 } COMMANDS[] = {
     { "INFO", cmd_info },
+    { "POWER", cmd_power },
+    { "SET", cmd_set },
+    { "MODE", cmd_mode },
+    { "ACT", cmd_act },
+    { "SCHED", cmd_sched },
+    { "CHPASS", cmd_chpass },
+    { "LOG", cmd_log },
 };
 
 /* POWER <id> <token> ON|OFF */
@@ -262,7 +269,99 @@ static void cmd_sched(int fd, device_t *d, int n, char *w[])
         send_line(fd, "400 BAD_REQUEST usage: SCHED <id> <token> LIST|ADD HH:MM|DEL HH:MM");
         return;
     }
-    // luoi qua lam sau
+    
+     /* Sửa trên chuỗi "06:00,11:00" rồi đọc lại bằng set_times (tự kiểm tra, sắp xếp) */
+    char newlist[160] = "";
+    if (strcmp(w[3], "ADD") == 0) {
+        snprintf(newlist, sizeof newlist, "%s%s%s", list, list[0] ? "," : "", w[4]);
+    } else {
+        int found = 0;
+        for (char *t = strtok(list, ","); t; t = strtok(NULL, ",")) {
+            if (strcmp(t, w[4]) == 0) {
+                found = 1;
+                continue;
+            }
+            int len = strlen(newlist);
+            snprintf(newlist + len, sizeof newlist - len, "%s%s", len ? "," : "", t);
+        }
+        if (!found) {
+            send_line(fd, "422 INVALID_PARAM time %s khong co trong lich", w[4]);
+            return;
+        }
+    }
+    device_t copy = *d;
+    if (set_times(&copy, newlist) != 0) {
+        send_line(fd, "422 INVALID_PARAM time sai dang HH:MM, trung gio hoac qua %d moc", MAX_TIMES);
+        return;
+    }
+    *d = copy;
+    save_devices();
+    times_to_str(d, list, sizeof list);
+    dev_log(d, "app", "lich %s %s -> %s", w[3], w[4], list);
+    send_line(fd, "200 OK times=%s", list);
+}
+
+/* CHPASS <id> <token> <mk_cũ> <mk_mới>: đổi xong huỷ mọi token khác (app khác phải kết nối lại) */
+static void cmd_chpass(int fd, device_t *d, int n, char *w[])
+{
+    if (n != 5) {
+        send_line(fd, "400 BAD_REQUEST usage: CHPASS <id> <token> <old> <new>");
+        return;
+    }
+    if (strcmp(w[3], d->password) != 0) {
+        send_line(fd, "401 AUTH_FAILED");
+        return;
+    }
+    int len = strlen(w[4]);
+    if (len < 4 || len > 32) {
+        send_line(fd, "422 INVALID_PARAM password phai dai 4-32 ky tu");
+        return;
+    }
+    strcpy(d->password, w[4]);
+    int revoked = 0;
+    for (int i = 0; i < MAX_TOKENS; i++) {
+        if (d->tokens[i][0] != '\0' && strcmp(d->tokens[i], w[2]) != 0) {
+            d->tokens[i][0] = '\0';
+            revoked++;
+        }
+    }
+    save_devices();
+    dev_log(d, "app", "doi mat khau, huy %d phien khac", revoked);
+    send_line(fd, "200 OK revoked=%d", revoked);
+}
+
+/* LOG <id> <token> [n]: gửi n dòng log cuối, kết thúc bằng dòng "." */
+static void cmd_log(int fd, device_t *d, int n, char *w[])
+{
+    int want = 10;
+    if (n >= 4 && (sscanf(w[3], "%d", &want) != 1 || want < 1 || want > 50)) {
+        send_line(fd, "422 INVALID_PARAM n (1-50)");
+        return;
+    }
+    char path[64];
+    snprintf(path, sizeof path, "logs/%s.log", d->id);
+    FILE *f = fopen(path, "r");
+    if (!f) {
+        send_line(fd, "500 SERVER_ERROR khong doc duoc log");
+        return;
+    }
+
+    /* Giữ 'want' dòng cuối trong một mảng vòng */
+    static char lines[50][256];
+    int count = 0;
+    char buf[256];
+    while (fgets(buf, sizeof buf, f)) {
+        trim(buf);
+        snprintf(lines[count % want], sizeof lines[0], "%s", buf);
+        count++;
+    }
+    fclose(f);
+
+    int k = count < want ? count : want;
+    send_line(fd, "200 OK lines=%d", k);
+    for (int i = count - k; i < count; i++)
+        send_line(fd, "%s", lines[i % want]);
+    send_line(fd, ".");
 }
 
 int handle_command(int fd, char *line) {

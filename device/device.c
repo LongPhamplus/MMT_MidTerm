@@ -183,14 +183,14 @@ int set_times(device_t *d, const char *list)
         int h, m;
         if (n == MAX_TIMES || strlen(s) != 5 || sscanf(s, "%d:%d", &h, &m) != 2 ||
             h < 0 || h > 23 || m < 0 || m > 59)
-            return -1;
+            return -2;
         int v = h * 60 + m, k = n;
         while (k > 0 && t[k - 1] > v) {
             t[k] = t[k - 1];
             k--;
         }
         if (k > 0 && t[k - 1] == v) //trung gio
-            return -1;
+            return -2;
         t[k] = v;
         n++;
     }

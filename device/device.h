@@ -54,7 +54,7 @@ const char *type_name(int type);
 const char *param_name(int type, int i);    /* NULL nếu loại này không có thông số thứ i */
 int set_param(device_t *d, const char *key, const char *value);   /* 0 ok, -1 không có key, -2 sai giá trị */
 int check_params(device_t *d);      /* 0 ok, -1 vi phạm ràng buộc (vd Tp1 >= Tmax) */
-int set_times(device_t *d, const char *list);                      /* "06:00,11:00" */
+int set_times(device_t *d, const char *list);       /* "06:00,11:00"; 0 ok, -2 sai */
 void times_to_str(device_t *d, char *buf, int size);
 void dev_log(device_t *d, const char *who, const char *fmt, ...);
 
